@@ -5,7 +5,6 @@ __pycache__/
 
 # Build outputs
 output/
-build/
 
 # IDE
 .vscode/

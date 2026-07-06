@@ -1,0 +1,400 @@
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Command : /usr/bin/gcc --version
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Command : /usr/bin/git --version
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Elapsed : 0.007s
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Command : /home/master/khoilt/llama-cpp-builder/.venv/bin/python --version
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Command : /usr/bin/cmake --version
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Elapsed : 0.034s
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Elapsed : 0.007s
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Elapsed : 0.004s
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Command : /usr/local/cuda-12.8/bin/nvcc --version
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Command : /usr/bin/gcc --version
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Command : /usr/bin/git --version
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Elapsed : 0.007s
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Command : /home/master/khoilt/llama-cpp-builder/.venv/bin/python --version
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Elapsed : 0.007s
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Command : /usr/bin/cmake --version
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Elapsed : 0.047s
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Elapsed : 0.008s
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Elapsed : 0.007s
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Command : /usr/local/cuda-12.8/bin/nvcc --version
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Elapsed : 0.008s
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Command : /usr/bin/gcc --version
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Command : /usr/bin/git --version
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Elapsed : 0.007s
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Command : /home/master/khoilt/llama-cpp-builder/.venv/bin/python --version
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Command : /usr/bin/cmake --version
+2026-07-06 08:17:11 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Elapsed : 0.044s
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Command : /usr/local/cuda-12.8/bin/nvcc --version
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Elapsed : 0.007s
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Command : /usr/bin/gcc --version
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Command : /usr/bin/git --version
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Command : /home/master/khoilt/llama-cpp-builder/.venv/bin/python --version
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Command : /usr/bin/cmake --version
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Elapsed : 0.031s
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Elapsed : 0.008s
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Elapsed : 0.007s
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Command : /usr/local/cuda-12.8/bin/nvcc --version
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Elapsed : 0.007s
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Command : /usr/bin/gcc --version
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Command : /usr/bin/git --version
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Elapsed : 0.007s
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Command : /home/master/khoilt/llama-cpp-builder/.venv/bin/python --version
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Elapsed : 0.004s
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Command : /usr/bin/cmake --version
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Elapsed : 0.042s
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Elapsed : 0.004s
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Elapsed : 0.007s
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Command : /usr/local/cuda-12.8/bin/nvcc --version
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Elapsed : 0.007s
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Command : /usr/bin/gcc --version
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Command : /usr/bin/git --version
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Command : /home/master/khoilt/llama-cpp-builder/.venv/bin/python --version
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Command : /usr/bin/cmake --version
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Elapsed : 0.037s
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Elapsed : 0.008s
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Elapsed : 0.003s
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Command : /usr/local/cuda-12.8/bin/nvcc --version
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Elapsed : 0.009s
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Command : /usr/bin/gcc --version
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Elapsed : 0.009s
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Command : /usr/bin/git --version
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Elapsed : 0.012s
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Command : /home/master/khoilt/llama-cpp-builder/.venv/bin/python --version
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Elapsed : 0.008s
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Command : /usr/bin/cmake --version
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Elapsed : 0.039s
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Elapsed : 0.007s
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Command : /usr/local/cuda-12.8/bin/nvcc --version
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 08:17:12 INFO     llama_cpp_builder.process Elapsed : 0.007s
+
+============================================================
+CLI Success
+============================================================
+
+============================================================
+llama.cpp Builder
+============================================================
+[INFO] Detecting build environment...
+[ OK ] Environment detected.
+
+[INFO] Planning build...
+[ OK ] Build plan created.
+
+[INFO] Compiler
+[INFO]   GCC
+[INFO] Generator
+[INFO]   Ninja
+[INFO] Backend
+[INFO]   CUDA
+
+[INFO] Configure command
+[INFO]   cmake
+[INFO]   -S
+[INFO]   llama.cpp
+[INFO]   -B
+[INFO]   output/build
+[INFO]   -G
+[INFO]   Ninja
+[INFO]   -DCMAKE_BUILD_TYPE=Release
+[INFO]   -DGGML_CUDA=ON
+
+[INFO] Build command
+[INFO]   cmake
+[INFO]   --build
+[INFO]   output/build
+
+[INFO] Building...
+[ OK ] Build completed.
+
+[INFO] Verifying build...
+[ OK ] Verify succeeded.
+
+[ OK ] Build completed successfully.
+[INFO] Exit code : 0
+[ OK ] CLI succeeded.
+
+============================================================
+CLI Planner Failure
+============================================================
+
+============================================================
+llama.cpp Builder
+============================================================
+[INFO] Detecting build environment...
+[ OK ] Environment detected.
+
+[INFO] Planning build...
+[FAIL] Requested compiler 'Dummy' is not available.
+[INFO] Exit code : 1
+[ OK ] Planner failure handled.
+
+============================================================
+CLI Build Failure
+============================================================
+
+============================================================
+llama.cpp Builder
+============================================================
+[INFO] Detecting build environment...
+[ OK ] Environment detected.
+
+[INFO] Planning build...
+[ OK ] Build plan created.
+
+[INFO] Compiler
+[INFO]   GCC
+[INFO] Generator
+[INFO]   Ninja
+[INFO] Backend
+[INFO]   CUDA
+
+[INFO] Configure command
+[INFO]   cmake
+[INFO]   -S
+[INFO]   llama.cpp
+[INFO]   -B
+[INFO]   output/build
+[INFO]   -G
+[INFO]   Ninja
+[INFO]   -DCMAKE_BUILD_TYPE=Release
+[INFO]   -DGGML_CUDA=ON
+
+[INFO] Build command
+[INFO]   cmake
+[INFO]   --build
+[INFO]   output/build
+
+[INFO] Building...
+[FAIL] Build failed.
+[INFO] Exit code : 2
+[ OK ] Build failure handled.
+
+============================================================
+CLI Verify Failure
+============================================================
+
+============================================================
+llama.cpp Builder
+============================================================
+[INFO] Detecting build environment...
+[ OK ] Environment detected.
+
+[INFO] Planning build...
+[ OK ] Build plan created.
+
+[INFO] Compiler
+[INFO]   GCC
+[INFO] Generator
+[INFO]   Ninja
+[INFO] Backend
+[INFO]   CUDA
+
+[INFO] Configure command
+[INFO]   cmake
+[INFO]   -S
+[INFO]   llama.cpp
+[INFO]   -B
+[INFO]   output/build
+[INFO]   -G
+[INFO]   Ninja
+[INFO]   -DCMAKE_BUILD_TYPE=Release
+[INFO]   -DGGML_CUDA=ON
+
+[INFO] Build command
+[INFO]   cmake
+[INFO]   --build
+[INFO]   output/build
+
+[INFO] Building...
+[ OK ] Build completed.
+
+[INFO] Verifying build...
+[FAIL] Verify failed.
+[INFO] Exit code : 3
+[ OK ] Verify failure handled.
+
+[ OK ] CLI tests completed.

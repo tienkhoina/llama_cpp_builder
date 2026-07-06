@@ -1,0 +1,3613 @@
+==================================================================
+FILE: project_dump.txt
+==================================================================
+
+==================================================================
+FILE: test.py
+==================================================================
+from pathlib import Path
+from unittest.mock import patch
+
+from builders.detect.environment import detect_environment
+from builders.detect.gpu import GPU
+from builders.detect.tool import Tool
+from builders.planner.command import (
+    create_build_command,
+    create_configure_command,
+)
+from builders.planner.compiler import select_compiler
+from builders.planner.generator import select_generator
+from builders.planner.backend import (
+    CPU_BACKEND,
+    select_backend,
+)
+from builders.planner.planner import plan_build
+from builders.planner.tool import validate_tools
+from builders.request import BuildRequest
+from builders.utils.printer import (
+    print_error,
+    print_header,
+    print_info,
+    print_success,
+)
+
+
+def create_environment():
+
+    request = BuildRequest(
+        source_directory=Path("llama.cpp"),
+        build_directory=Path("output/build"),
+    )
+
+    return detect_environment(request)
+
+
+# ----------------------------------------------------------------------
+# Tool
+# ----------------------------------------------------------------------
+
+
+def test_validate_tools():
+
+    print_header("Planner Tool Test")
+
+    env = create_environment()
+
+    result = validate_tools(env)
+
+    print_info(result.message)
+
+    if result.success:
+        print_success("Tool validation passed.")
+    else:
+        print_error("Tool validation failed.")
+
+
+def test_validate_tools_missing_cmake():
+
+    print_header("Planner Tool Test (Missing CMake)")
+
+    env = create_environment()
+
+    env.tools.available = [
+        tool
+        for tool in env.tools.available
+        if tool.name != "CMake"
+    ]
+
+    result = validate_tools(env)
+
+    print_info(result.message)
+    print_info(f"Suggestion : {result.suggestion}")
+
+    if not result.success:
+        print_success("Missing CMake detected.")
+    else:
+        print_error("Unexpected success.")
+
+
+# ----------------------------------------------------------------------
+# Compiler
+# ----------------------------------------------------------------------
+
+
+def test_select_compiler():
+
+    print_header("Planner Compiler Test")
+
+    env = create_environment()
+
+    compiler, result = select_compiler(env)
+
+    print_info(result.message)
+
+    if compiler:
+        print_success(compiler.name)
+    else:
+        print_error("No compiler selected.")
+
+
+def test_select_compiler_invalid():
+
+    print_header("Planner Compiler Test (Invalid)")
+
+    env = create_environment()
+
+    env.request.compiler = "dummy"
+
+    compiler, result = select_compiler(env)
+
+    print_info(result.message)
+
+    if compiler is None:
+        print_success("Invalid compiler rejected.")
+    else:
+        print_error("Unexpected compiler selected.")
+
+
+def test_select_compiler_missing():
+
+    print_header("Planner Compiler Test (Missing)")
+
+    env = create_environment()
+
+    env.compilers.selected = None
+    env.compilers.available = []
+
+    compiler, result = select_compiler(env)
+
+    print_info(result.message)
+
+    if compiler is None:
+        print_success("Missing compiler handled.")
+    else:
+        print_error("Unexpected compiler.")
+
+
+# ----------------------------------------------------------------------
+# Generator
+# ----------------------------------------------------------------------
+
+
+def test_select_generator():
+
+    print_header("Planner Generator Test")
+
+    env = create_environment()
+
+    generator, result = select_generator(env)
+
+    print_info(result.message)
+
+    if generator:
+        print_success(generator.name)
+    else:
+        print_error("No generator.")
+
+
+def test_select_generator_invalid():
+
+    print_header("Planner Generator Test (Invalid)")
+
+    env = create_environment()
+
+    env.request.generator = "dummy"
+
+    generator, result = select_generator(env)
+
+    print_info(result.message)
+
+    if generator is None:
+        print_success("Invalid generator rejected.")
+    else:
+        print_error("Unexpected generator.")
+
+
+def test_select_generator_missing():
+
+    print_header("Planner Generator Test (Missing)")
+
+    env = create_environment()
+
+    env.generators.selected = None
+    env.generators.available = []
+
+    generator, result = select_generator(env)
+
+    print_info(result.message)
+
+    if generator is None:
+        print_success("Missing generator handled.")
+    else:
+        print_error("Unexpected generator.")
+
+
+# ----------------------------------------------------------------------
+# Backend
+# ----------------------------------------------------------------------
+
+
+def test_select_backend():
+
+    print_header("Planner Backend Test")
+
+    env = create_environment()
+
+    backend, result = select_backend(env)
+
+    print_info(result.message)
+    print_success(backend.backend)
+
+
+def test_select_backend_cpu():
+
+    print_header("Planner Backend Test (CPU)")
+
+    env = create_environment()
+
+    env.request.backend = "CPU"
+
+    backend, result = select_backend(env)
+
+    if backend.backend == "CPU":
+        print_success("CPU backend selected.")
+    else:
+        print_error("Unexpected backend.")
+
+
+def test_select_backend_invalid():
+
+    print_header("Planner Backend Test (Invalid)")
+
+    env = create_environment()
+
+    env.request.backend = "dummy"
+
+    backend, result = select_backend(env)
+
+    if not result.success:
+        print_success("Invalid backend rejected.")
+    else:
+        print_error("Unexpected backend.")
+
+
+def test_select_backend_cpu_fallback():
+
+    print_header("Planner Backend Test (CPU Fallback)")
+
+    env = create_environment()
+
+    env.gpu.available = []
+
+    backend, result = select_backend(env)
+
+    if backend.backend == "CPU":
+        print_success("CPU fallback works.")
+    else:
+        print_error("Unexpected backend.")
+
+
+# ----------------------------------------------------------------------
+# Configure Command
+# ----------------------------------------------------------------------
+
+
+def test_configure_command():
+
+    print_header("Planner Configure Command")
+
+    configuration, _ = plan_build(create_environment())
+
+    command = create_configure_command(configuration)
+
+    print_info(" ".join(command))
+
+    if command[0] == "cmake":
+        print_success("Configure command generated.")
+    else:
+        print_error("Configure command invalid.")
+
+
+def test_backend_option(option):
+
+    configuration, _ = plan_build(create_environment())
+
+    configuration.backend = GPU(
+        backend=option,
+        available=True,
+        version=None,
+        device=None,
+    )
+
+    command = create_configure_command(configuration)
+
+    print_header(f"Planner Configure ({option})")
+
+    print_info(" ".join(command))
+
+    if option == "CPU":
+        print_success("CPU command generated.")
+        return
+
+    expected = {
+        "CUDA": "-DGGML_CUDA=ON",
+        "HIP": "-DGGML_HIP=ON",
+        "SYCL": "-DGGML_SYCL=ON",
+        "Vulkan": "-DGGML_VULKAN=ON",
+        "OpenCL": "-DGGML_OPENCL=ON",
+        "Metal": "-DGGML_METAL=ON",
+    }[option]
+
+    if expected in command:
+        print_success(expected)
+    else:
+        print_error(expected)
+
+
+# ----------------------------------------------------------------------
+# Build Command
+# ----------------------------------------------------------------------
+
+
+def test_build_command():
+
+    print_header("Planner Build Command")
+
+    configuration, _ = plan_build(create_environment())
+
+    command = create_build_command(configuration)
+
+    print_info(" ".join(command))
+
+    print_success("Build command generated.")
+
+
+def test_build_command_jobs():
+
+    print_header("Planner Build Command (Jobs)")
+
+    configuration, _ = plan_build(create_environment())
+
+    configuration.request.jobs = 16
+
+    command = create_build_command(configuration)
+
+    if "-j" in command:
+        print_success("Jobs option added.")
+    else:
+        print_error("Jobs missing.")
+
+
+def test_build_command_verbose():
+
+    print_header("Planner Build Command (Verbose)")
+
+    configuration, _ = plan_build(create_environment())
+
+    configuration.request.verbose = True
+
+    command = create_build_command(configuration)
+
+    if "--verbose" in command:
+        print_success("Verbose option added.")
+    else:
+        print_error("Verbose missing.")
+
+
+def test_build_command_jobs_verbose():
+
+    print_header("Planner Build Command (Jobs + Verbose)")
+
+    configuration, _ = plan_build(create_environment())
+
+    configuration.request.jobs = 8
+    configuration.request.verbose = True
+
+    command = create_build_command(configuration)
+
+    if "-j" in command and "--verbose" in command:
+        print_success("Jobs + Verbose generated.")
+    else:
+        print_error("Incorrect command.")
+
+
+# ----------------------------------------------------------------------
+# Planner
+# ----------------------------------------------------------------------
+
+
+def test_plan_build():
+
+    print_header("Planner Integration")
+
+    configuration, result = plan_build(create_environment())
+
+    print_info(result.message)
+
+    if configuration is None:
+        print_error("Planner failed.")
+        return
+
+    print_success("Planner succeeded.")
+
+    print_info(f"Compiler  : {configuration.compiler.name}")
+    print_info(f"Generator : {configuration.generator.name}")
+    print_info(f"Backend   : {configuration.backend.backend}")
+
+    print_info("Configure:")
+    print_info(" ".join(configuration.configure_command))
+
+    print_info("Build:")
+    print_info(" ".join(configuration.build_command))
+
+
+def test_plan_build_tool_failure():
+
+    print_header("Planner Tool Failure")
+
+    env = create_environment()
+
+    env.tools.available = []
+
+    configuration, result = plan_build(env)
+
+    if configuration is None:
+        print_success(result.message)
+    else:
+        print_error("Unexpected success.")
+
+
+# ----------------------------------------------------------------------
+
+
+def main():
+
+    test_validate_tools()
+    test_validate_tools_missing_cmake()
+
+    test_select_compiler()
+    test_select_compiler_invalid()
+    test_select_compiler_missing()
+
+    test_select_generator()
+    test_select_generator_invalid()
+    test_select_generator_missing()
+
+    test_select_backend()
+    test_select_backend_cpu()
+    test_select_backend_invalid()
+    test_select_backend_cpu_fallback()
+
+    test_configure_command()
+
+    for backend in (
+        "CPU",
+        "CUDA",
+        "HIP",
+        "SYCL",
+        "Vulkan",
+        "OpenCL",
+        "Metal",
+    ):
+        test_backend_option(backend)
+
+    test_build_command()
+    test_build_command_jobs()
+    test_build_command_verbose()
+    test_build_command_jobs_verbose()
+
+    test_plan_build()
+    test_plan_build_tool_failure()
+
+    print()
+    print_success("Planner tests completed.")
+
+
+if __name__ == "__main__":
+    main()
+==================================================================
+FILE: builders/build/common.py
+==================================================================
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+
+
+@dataclass(slots=True)
+class BuildArtifacts:
+    build_directory: Path
+
+    configure_success: bool = False
+    compile_success: bool = False
+==================================================================
+FILE: builders/build/result.py
+==================================================================
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+
+@dataclass(slots=True)
+class BuildResult:
+    success: bool
+    message: str
+    suggestion: str | None = None
+==================================================================
+FILE: builders/build/__init__.py
+==================================================================
+from .builder import build
+from .clean import clean
+from .common import BuildArtifacts
+from .compile import compile
+from .configure import configure
+from .result import BuildResult
+
+__all__ = [
+    "BuildArtifacts",
+    "BuildResult",
+    "build",
+    "clean",
+    "configure",
+    "compile",
+]
+==================================================================
+FILE: builders/build/configure.py
+==================================================================
+from __future__ import annotations
+
+from builders.build.common import BuildArtifacts
+from builders.build.result import BuildResult
+from builders.planner.configuration import BuildConfiguration
+from builders.utils.command import run_command
+
+
+def configure(
+    configuration: BuildConfiguration,
+) -> tuple[BuildArtifacts | None, BuildResult]:
+
+    result = run_command(
+        configuration.configure_command
+    )
+
+    if not result.success:
+        return None, BuildResult(
+            success=False,
+            message="Configure failed.",
+            suggestion=result.stderr,
+        )
+
+    artifacts = BuildArtifacts(
+        build_directory=configuration.request.build_directory,
+        configure_success=True,
+    )
+
+    return artifacts, BuildResult(
+        success=True,
+        message="Configure completed.",
+    )
+==================================================================
+FILE: builders/build/clean.py
+==================================================================
+from __future__ import annotations
+
+import shutil
+
+from builders.build.result import BuildResult
+from builders.planner.configuration import BuildConfiguration
+
+
+def clean(
+    configuration: BuildConfiguration,
+) -> BuildResult:
+
+    build_directory = configuration.request.build_directory
+
+    if build_directory.exists():
+        shutil.rmtree(build_directory)
+
+    return BuildResult(
+        success=True,
+        message="Build directory cleaned.",
+    )
+==================================================================
+FILE: builders/build/compile.py
+==================================================================
+from __future__ import annotations
+
+from builders.build.common import BuildArtifacts
+from builders.build.result import BuildResult
+from builders.planner.configuration import BuildConfiguration
+from builders.utils.command import run_command
+
+
+def compile(
+    configuration: BuildConfiguration,
+    artifacts: BuildArtifacts,
+) -> tuple[BuildArtifacts | None, BuildResult]:
+
+    result = run_command(
+        configuration.build_command
+    )
+
+    if not result.success:
+        return None, BuildResult(
+            success=False,
+            message="Build failed.",
+            suggestion=result.stderr,
+        )
+
+    artifacts.compile_success = True
+
+    return artifacts, BuildResult(
+        success=True,
+        message="Build completed.",
+    )
+==================================================================
+FILE: builders/build/builder.py
+==================================================================
+from __future__ import annotations
+
+from builders.build.clean import clean
+from builders.build.common import BuildArtifacts
+from builders.build.compile import compile
+from builders.build.configure import configure
+from builders.build.result import BuildResult
+from builders.planner.configuration import BuildConfiguration
+
+
+def build(
+    configuration: BuildConfiguration,
+) -> tuple[BuildArtifacts | None, BuildResult]:
+    """
+    Execute the complete build pipeline.
+
+    Pipeline
+    --------
+    Optional clean
+        ↓
+    Configure
+        ↓
+    Compile
+    """
+
+    if configuration.request.clean:
+
+        result = clean(configuration)
+
+        if not result.success:
+            return None, result
+
+    artifacts, result = configure(configuration)
+
+    if not result.success or artifacts is None:
+        return None, result
+
+    artifacts, result = compile(
+        configuration,
+        artifacts,
+    )
+
+    if not result.success or artifacts is None:
+        return None, result
+
+    return artifacts, BuildResult(
+        success=True,
+        message="Build completed successfully.",
+    )
+==================================================================
+FILE: builders/planner/planner.py
+==================================================================
+from __future__ import annotations
+
+from builders.detect.environment import BuildEnvironment
+
+from builders.planner.backend import select_backend
+from builders.planner.command import (
+    create_build_command,
+    create_configure_command,
+)
+from builders.planner.common import PlannerResult
+from builders.planner.compiler import select_compiler
+from builders.planner.configuration import BuildConfiguration
+from builders.planner.generator import select_generator
+from builders.planner.tool import validate_tools
+
+
+def plan_build(
+    environment: BuildEnvironment,
+) -> tuple[BuildConfiguration | None, PlannerResult]:
+    """
+    Create a complete build plan.
+    """
+
+    result = validate_tools(environment)
+    if not result.success:
+        return None, result
+
+    compiler, result = select_compiler(environment)
+    if not result.success or compiler is None:
+        return None, result
+
+    generator, result = select_generator(environment)
+    if not result.success or generator is None:
+        return None, result
+
+    backend, result = select_backend(environment)
+    if not result.success:
+        return None, result
+
+    configuration = BuildConfiguration(
+        request=environment.request,
+        compiler=compiler,
+        generator=generator,
+        backend=backend,
+        configure_command=[],
+        build_command=[],
+    )
+
+    configuration.configure_command = (
+        create_configure_command(configuration)
+    )
+
+    configuration.build_command = (
+        create_build_command(configuration)
+    )
+
+    return configuration, PlannerResult(
+        success=True,
+        message="Build plan created.",
+    )
+==================================================================
+FILE: builders/planner/common.py
+==================================================================
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+
+@dataclass(slots=True)
+class PlannerResult:
+    success: bool
+    message: str
+    suggestion: str | None = None
+==================================================================
+FILE: builders/planner/compiler.py
+==================================================================
+from __future__ import annotations
+
+from builders.detect.compiler import Compiler
+from builders.detect.environment import BuildEnvironment
+from builders.planner.common import PlannerResult
+
+
+def select_compiler(
+    environment: BuildEnvironment,
+) -> tuple[Compiler | None, PlannerResult]:
+
+    requested = environment.request.compiler
+    compiler_result = environment.compilers
+
+    if requested is not None:
+        for compiler in compiler_result.available:
+            if compiler.name.lower() == requested.lower():
+                return compiler, PlannerResult(
+                    success=True,
+                    message="Compiler selected.",
+                )
+
+        return None, PlannerResult(
+            success=False,
+            message=f"Requested compiler '{requested}' is not available.",
+            suggestion=compiler_result.suggestion,
+        )
+
+    if compiler_result.selected is not None:
+        return compiler_result.selected, PlannerResult(
+            success=True,
+            message="Default compiler selected.",
+        )
+
+    return None, PlannerResult(
+        success=False,
+        message="No compiler available.",
+        suggestion=compiler_result.suggestion,
+    )
+==================================================================
+FILE: builders/planner/command.py
+==================================================================
+from __future__ import annotations
+
+from builders.planner.configuration import BuildConfiguration
+
+
+def create_configure_command(
+    configuration: BuildConfiguration,
+) -> list[str]:
+    """
+    Create the CMake configure command.
+    """
+
+    request = configuration.request
+
+    command = [
+        "cmake",
+        "-S",
+        str(request.source_directory),
+        "-B",
+        str(request.build_directory),
+        "-G",
+        configuration.generator.name,
+        f"-DCMAKE_BUILD_TYPE={request.build_type}",
+    ]
+
+    match configuration.backend.backend:
+        case "CUDA":
+            command.append("-DGGML_CUDA=ON")
+
+        case "HIP":
+            command.append("-DGGML_HIP=ON")
+
+        case "SYCL":
+            command.append("-DGGML_SYCL=ON")
+
+        case "Vulkan":
+            command.append("-DGGML_VULKAN=ON")
+
+        case "Metal":
+            command.append("-DGGML_METAL=ON")
+
+        case "OpenCL":
+            command.append("-DGGML_OPENCL=ON")
+
+        case "CPU":
+            pass
+
+        case _:
+            raise ValueError(
+                f"Unsupported backend: {configuration.backend.backend}"
+            )
+
+    return command
+
+
+def create_build_command(
+    configuration: BuildConfiguration,
+) -> list[str]:
+    """
+    Create the CMake build command.
+    """
+
+    request = configuration.request
+
+    command = [
+        "cmake",
+        "--build",
+        str(request.build_directory),
+    ]
+
+    if request.jobs is not None:
+        command.extend(
+            [
+                "-j",
+                str(request.jobs),
+            ]
+        )
+
+    if request.verbose:
+        command.append("--verbose")
+
+    return command
+==================================================================
+FILE: builders/planner/generator.py
+==================================================================
+from __future__ import annotations
+
+from builders.detect.environment import BuildEnvironment
+from builders.detect.generator import Generator
+from builders.planner.common import PlannerResult
+
+
+def select_generator(
+    environment: BuildEnvironment,
+) -> tuple[Generator | None, PlannerResult]:
+
+    requested = environment.request.generator
+    generator_result = environment.generators
+
+    if requested is not None:
+        for generator in generator_result.available:
+            if generator.name.lower() == requested.lower():
+                return generator, PlannerResult(
+                    success=True,
+                    message="Generator selected.",
+                )
+
+        return None, PlannerResult(
+            success=False,
+            message=f"Requested generator '{requested}' is not available.",
+            suggestion=generator_result.suggestion,
+        )
+
+    if generator_result.selected is not None:
+        return generator_result.selected, PlannerResult(
+            success=True,
+            message="Default generator selected.",
+        )
+
+    return None, PlannerResult(
+        success=False,
+        message="No generator available.",
+        suggestion=generator_result.suggestion,
+    )
+==================================================================
+FILE: builders/planner/configuration.py
+==================================================================
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from builders.detect.compiler import Compiler
+from builders.detect.generator import Generator
+from builders.detect.gpu import GPU
+from builders.request import BuildRequest
+
+
+@dataclass(slots=True)
+class BuildConfiguration:
+    """
+    Complete build plan produced by the Planner.
+
+    Builder must execute this plan without making additional
+    build decisions.
+    """
+
+    request: BuildRequest
+
+    compiler: Compiler
+
+    generator: Generator
+
+    backend: GPU
+
+    configure_command: list[str]
+
+    build_command: list[str]
+==================================================================
+FILE: builders/planner/tool.py
+==================================================================
+from __future__ import annotations
+
+from builders.detect.environment import BuildEnvironment
+from builders.planner.common import PlannerResult
+
+
+_REQUIRED_TOOLS = (
+    "CMake",
+)
+
+
+def validate_tools(
+    environment: BuildEnvironment,
+) -> PlannerResult:
+    """
+    Validate required build tools.
+
+    Planner does not detect tools. It only validates
+    the detection results produced by Detect.
+    """
+
+    available = {
+        tool.name
+        for tool in environment.tools.available
+    }
+
+    missing: list[str] = []
+
+    for tool in _REQUIRED_TOOLS:
+        if tool not in available:
+            missing.append(tool)
+
+    if missing:
+        return PlannerResult(
+            success=False,
+            message=(
+                "Missing required build tool(s): "
+                + ", ".join(missing)
+            ),
+            suggestion=environment.tools.suggestion,
+        )
+
+    return PlannerResult(
+        success=True,
+        message="Required build tools are available.",
+    )
+==================================================================
+FILE: builders/planner/backend.py
+==================================================================
+from __future__ import annotations
+
+from builders.detect.environment import BuildEnvironment
+from builders.detect.gpu import GPU
+from builders.planner.common import PlannerResult
+
+
+CPU_BACKEND = GPU(
+    backend="CPU",
+    available=True,
+    version=None,
+    device=None,
+)
+
+
+def select_backend(
+    environment: BuildEnvironment,
+) -> tuple[GPU, PlannerResult]:
+
+    requested = environment.request.backend
+    available = environment.gpu.available
+
+    # User explicitly requests a backend.
+    if requested is not None:
+        if requested.upper() == "CPU":
+            return CPU_BACKEND, PlannerResult(
+                success=True,
+                message="CPU backend selected.",
+            )
+
+        for backend in available:
+            if backend.backend.lower() == requested.lower():
+                return backend, PlannerResult(
+                    success=True,
+                    message="GPU backend selected.",
+                )
+
+        return CPU_BACKEND, PlannerResult(
+            success=False,
+            message=f"Requested backend '{requested}' is not available.",
+            suggestion=environment.gpu.suggestion,
+        )
+
+    # Auto detect.
+    if available:
+        return available[0], PlannerResult(
+            success=True,
+            message="Default GPU backend selected.",
+        )
+
+    return CPU_BACKEND, PlannerResult(
+        success=True,
+        message="CPU backend selected.",
+    )
+==================================================================
+FILE: builders/verify/common.py
+==================================================================
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+
+@dataclass(slots=True)
+class BuildReport:
+    success: bool
+
+    message: str
+    suggestion: str | None = None
+==================================================================
+FILE: builders/verify/verify.py
+==================================================================
+from __future__ import annotations
+
+from builders.build.common import BuildArtifacts
+from builders.verify.common import BuildReport
+
+
+REQUIRED_BINARIES = (
+    "llama-cli",
+    "llama-server",
+)
+
+
+def verify(
+    artifacts: BuildArtifacts,
+) -> BuildReport:
+    """
+    Verify build artifacts.
+
+    Responsibilities
+    ----------------
+    * Verify configure succeeded.
+    * Verify compile succeeded.
+    * Verify required binaries exist.
+
+    This function never rebuilds anything.
+    """
+
+    if not artifacts.configure_success:
+        return BuildReport(
+            success=False,
+            message="Configure step failed.",
+            suggestion="Run configure before verify.",
+        )
+
+    if not artifacts.compile_success:
+        return BuildReport(
+            success=False,
+            message="Compile step failed.",
+            suggestion="Run compile before verify.",
+        )
+
+    build_directory = artifacts.build_directory
+
+    if not build_directory.exists():
+        return BuildReport(
+            success=False,
+            message="Build directory does not exist.",
+        )
+
+    bin_directory = build_directory / "bin"
+
+    if not bin_directory.exists():
+        return BuildReport(
+            success=False,
+            message="Binary directory does not exist.",
+        )
+
+    missing = []
+
+    for binary in REQUIRED_BINARIES:
+        if not (bin_directory / binary).exists():
+            missing.append(binary)
+
+    if missing:
+        return BuildReport(
+            success=False,
+            message="Required binaries are missing.",
+            suggestion=", ".join(missing),
+        )
+
+    return BuildReport(
+        success=True,
+        message="Build verified successfully.",
+    )
+==================================================================
+FILE: builders/verify/__init__.py
+==================================================================
+from .common import BuildReport
+from .verify import verify
+
+__all__ = [
+    "BuildReport",
+    "verify",
+]
+==================================================================
+FILE: builders/detect/common.py
+==================================================================
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+
+@dataclass(slots=True)
+class DetectionResult:
+    found: bool
+    message: str
+    suggestion: str | None = field(default=None, kw_only=True)
+==================================================================
+FILE: builders/detect/compiler.py
+==================================================================
+from __future__ import annotations
+
+import shutil
+from dataclasses import dataclass
+
+from builders.detect.common import DetectionResult
+from builders.utils.command import run_command
+
+
+@dataclass(slots=True)
+class Compiler:
+    name: str
+    version: str
+    path: str
+
+
+@dataclass(slots=True)
+class CompilerResult(DetectionResult):
+    available: list[Compiler]
+    selected: Compiler | None
+
+
+COMPILERS = [
+    {
+        "name": "GCC",
+        "executables": ["gcc", "g++"],
+        "version_args": ["--version"],
+    },
+    {
+        "name": "Clang",
+        "executables": ["clang", "clang++"],
+        "version_args": ["--version"],
+    },
+    {
+        "name": "MSVC",
+        "executables": ["cl"],
+        "version_args": [],
+    },
+]
+
+
+def _detect_compiler(spec: dict) -> Compiler | None:
+    for executable in spec["executables"]:
+        path = shutil.which(executable)
+
+        if path is None:
+            continue
+
+        result = run_command([path, *spec["version_args"]])
+
+        if not result.success:
+            continue
+
+        output = result.stdout or result.stderr
+        version = output.splitlines()[0].strip()
+
+        return Compiler(
+            name=spec["name"],
+            version=version,
+            path=path,
+        )
+
+    return None
+
+
+def detect_compilers() -> CompilerResult:
+    available: list[Compiler] = []
+
+    for spec in COMPILERS:
+        compiler = _detect_compiler(spec)
+
+        if compiler is not None:
+            available.append(compiler)
+
+    selected = available[0] if available else None
+
+    return CompilerResult(
+        found=selected is not None,
+        message="Compiler detected." if selected else "No supported compiler found.",
+        suggestion=None if selected else "Install a supported C/C++ compiler.",
+        available=available,
+        selected=selected,
+    )
+==================================================================
+FILE: builders/detect/generator.py
+==================================================================
+from __future__ import annotations
+
+import shutil
+from dataclasses import dataclass
+
+from builders.detect.common import DetectionResult
+from builders.utils.command import run_command
+
+
+@dataclass(slots=True)
+class Generator:
+    name: str
+    version: str
+    path: str
+
+
+@dataclass(slots=True)
+class GeneratorResult(DetectionResult):
+    available: list[Generator]
+    selected: Generator | None
+
+
+GENERATORS = [
+    {
+        "name": "Ninja",
+        "executable": "ninja",
+        "version_args": ["--version"],
+    },
+    {
+        "name": "Unix Makefiles",
+        "executable": "make",
+        "version_args": ["--version"],
+    },
+    {
+        "name": "Visual Studio",
+        "executable": "cl",
+        "version_args": [],
+    },
+]
+
+
+def _detect_generator(spec: dict) -> Generator | None:
+    path = shutil.which(spec["executable"])
+
+    if path is None:
+        return None
+
+    result = run_command([path, *spec["version_args"]])
+
+    if not result.success:
+        return None
+
+    output = result.stdout or result.stderr
+    version = output.splitlines()[0].strip()
+
+    return Generator(
+        name=spec["name"],
+        version=version,
+        path=path,
+    )
+
+
+def detect_generators() -> GeneratorResult:
+    available: list[Generator] = []
+
+    for spec in GENERATORS:
+        generator = _detect_generator(spec)
+
+        if generator is not None:
+            available.append(generator)
+
+    selected = available[0] if available else None
+
+    return GeneratorResult(
+        found=selected is not None,
+        message="Generator detected." if selected else "No supported build generators found.",
+        suggestion=None if selected else "Install Ninja or Make.",
+        available=available,
+        selected=selected,
+    )
+==================================================================
+FILE: builders/detect/system.py
+==================================================================
+from __future__ import annotations
+
+import os
+import platform
+import socket
+
+from dataclasses import dataclass
+
+from builders.detect.common import DetectionResult
+
+
+@dataclass(slots=True)
+class SystemResult(DetectionResult):
+    os: str
+    os_version: str
+    architecture: str
+    cpu: str
+    memory_gb: float
+    cpu_threads: int
+    hostname: str
+
+
+def detect_system() -> SystemResult:
+    """
+    Detect system information.
+
+    Returns
+    -------
+    SystemResult
+    """
+
+    try:
+        page_size = os.sysconf("SC_PAGE_SIZE")
+        page_count = os.sysconf("SC_PHYS_PAGES")
+        memory_gb = page_size * page_count / (1024**3)
+    except Exception:
+        memory_gb = 0.0
+
+    return SystemResult(
+        found=True,
+        message="System detected.",
+        suggestion=None,
+        os=platform.system(),
+        os_version=platform.release(),
+        architecture=platform.machine(),
+        cpu=platform.processor() or "Unknown",
+        memory_gb=round(memory_gb, 2),
+        cpu_threads=os.cpu_count() or 0,
+        hostname=socket.gethostname(),
+    )
+==================================================================
+FILE: builders/detect/gpu.py
+==================================================================
+from __future__ import annotations
+
+import shutil
+from dataclasses import dataclass
+
+from builders.detect.common import DetectionResult
+from builders.utils.command import run_command
+
+
+@dataclass(slots=True)
+class GPU:
+    backend: str
+    available: bool
+    version: str | None
+    device: str | None
+
+
+@dataclass(slots=True)
+class GPUResult(DetectionResult):
+    available: list[GPU]
+
+
+_BACKENDS = [
+    {
+        "backend": "CUDA",
+        "executable": "nvcc",
+        "version_args": ["--version"],
+    },
+    {
+        "backend": "HIP",
+        "executable": "hipcc",
+        "version_args": ["--version"],
+    },
+    {
+        "backend": "SYCL",
+        "executable": "icpx",
+        "version_args": ["--version"],
+    },
+    {
+        "backend": "OpenCL",
+        "executable": "clinfo",
+        "version_args": [],
+    },
+    {
+        "backend": "Vulkan",
+        "executable": "vulkaninfo",
+        "version_args": ["--summary"],
+    },
+    {
+        "backend": "Metal",
+        "executable": "xcrun",
+        "version_args": ["--version"],
+    },
+]
+
+
+def _detect_backend(spec: dict) -> GPU | None:
+    path = shutil.which(spec["executable"])
+
+    if path is None:
+        return None
+
+    result = run_command([path, *spec["version_args"]])
+
+    if not result.success:
+        return None
+
+    output = result.stdout or result.stderr
+    version = output.splitlines()[0].strip() if output else None
+
+    return GPU(
+        backend=spec["backend"],
+        available=True,
+        version=version,
+        device=None,
+    )
+
+
+def detect_gpu() -> GPUResult:
+    available: list[GPU] = []
+
+    for spec in _BACKENDS:
+        backend = _detect_backend(spec)
+
+        if backend is not None:
+            available.append(backend)
+
+    return GPUResult(
+        found=bool(available),
+        message=(
+            "GPU build backend(s) detected."
+            if available
+            else "No supported GPU build backend detected."
+        ),
+        suggestion=(
+            None
+            if available
+            else (
+                "No supported GPU build toolkit was found.\n"
+                "Install the toolkit required for the backend you want to build:\n"
+                "  • CUDA   : NVIDIA CUDA Toolkit (nvcc)\n"
+                "  • HIP    : ROCm (hipcc)\n"
+                "  • SYCL   : Intel oneAPI (icpx)\n"
+                "  • Vulkan : Vulkan SDK (vulkaninfo)\n"
+                "  • OpenCL : OpenCL SDK (clinfo)\n"
+                "  • Metal  : Xcode Command Line Tools (xcrun)\n"
+                "If no GPU toolkit is available, the builder will fall back to the CPU backend."
+            )
+        ),
+        available=available,
+    )
+==================================================================
+FILE: builders/detect/__init__.py
+==================================================================
+
+==================================================================
+FILE: builders/detect/cmake.py
+==================================================================
+from __future__ import annotations
+
+import shutil
+
+from builders.detect.tool import Tool
+from builders.utils.command import run_command
+
+
+def detect_cmake() -> Tool | None:
+    """
+    Detect CMake installation.
+
+    Returns
+    -------
+    Tool | None
+    """
+
+    path = shutil.which("cmake")
+
+    if path is None:
+        return None
+
+    result = run_command([path, "--version"])
+
+    if not result.success:
+        return None
+
+    version = result.stdout.splitlines()[0].strip()
+
+    return Tool(
+        name="CMake",
+        version=version,
+        path=path,
+    )
+==================================================================
+FILE: builders/detect/tool.py
+==================================================================
+from __future__ import annotations
+
+import shutil
+from dataclasses import dataclass
+
+from builders.detect.common import DetectionResult
+from builders.utils.command import run_command
+
+
+@dataclass(slots=True)
+class Tool:
+    name: str
+    version: str
+    path: str
+
+
+@dataclass(slots=True)
+class ToolResult(DetectionResult):
+    available: list[Tool]
+
+
+TOOLS = [
+    ("Git", "git", ["--version"]),
+    ("Python", "python", ["--version"]),
+    ("CMake", "cmake", ["--version"]),
+    ("Ninja", "ninja", ["--version"]),
+    ("Make", "make", ["--version"]),
+]
+
+
+def _detect_tool(
+    display_name: str,
+    executable: str,
+    version_args: list[str],
+) -> Tool | None:
+
+    path = shutil.which(executable)
+
+    if path is None:
+        return None
+
+    result = run_command([path, *version_args])
+
+    if not result.success:
+        return None
+
+    version = (
+        result.stdout.strip()
+        if result.stdout
+        else result.stderr.strip()
+    )
+
+    version = version.splitlines()[0]
+
+    return Tool(
+        name=display_name,
+        version=version,
+        path=path,
+    )
+
+
+def detect_tools() -> ToolResult:
+
+    available: list[Tool] = []
+
+    for display_name, executable, version_args in TOOLS:
+
+        tool = _detect_tool(
+            display_name,
+            executable,
+            version_args,
+        )
+
+        if tool is not None:
+            available.append(tool)
+
+    return ToolResult(
+        found=bool(available),
+        message=(
+            "Tools detected."
+            if available
+            else "No supported build tools found."
+        ),
+        suggestion=(
+            None
+            if available
+            else "Install the required build tools (Git, Python, CMake, Ninja or Make)."
+        ),
+        available=available,
+    )
+==================================================================
+FILE: builders/detect/environment.py
+==================================================================
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from builders.request import BuildRequest
+
+from builders.detect.compiler import (
+    CompilerResult,
+    detect_compilers,
+)
+from builders.detect.generator import (
+    GeneratorResult,
+    detect_generators,
+)
+from builders.detect.gpu import (
+    GPUResult,
+    detect_gpu,
+)
+from builders.detect.system import (
+    SystemResult,
+    detect_system,
+)
+from builders.detect.tool import (
+    ToolResult,
+    detect_tools,
+)
+
+
+@dataclass(slots=True)
+class BuildEnvironment:
+    request: BuildRequest
+
+    system: SystemResult
+
+    compilers: CompilerResult
+
+    tools: ToolResult
+
+    generators: GeneratorResult
+
+    gpu: GPUResult
+
+
+def detect_environment(
+    request: BuildRequest,
+) -> BuildEnvironment:
+
+    return BuildEnvironment(
+        request=request,
+        system=detect_system(),
+        compilers=detect_compilers(),
+        tools=detect_tools(),
+        generators=detect_generators(),
+        gpu=detect_gpu(),
+    )
+==================================================================
+FILE: builders/request.py
+==================================================================
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+
+
+@dataclass(slots=True)
+class BuildRequest:
+    source_directory: Path
+    build_directory: Path
+
+    backend: str | None = None
+    compiler: str | None = None
+    generator: str | None = None
+
+    build_type: str = "Release"
+
+    jobs: int | None = None
+
+    clean: bool = False
+    verbose: bool = False
+==================================================================
+FILE: builders/utils/command.py
+==================================================================
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Mapping
+
+from builders.utils.process import ProcessResult, run_process
+
+
+def run_command(
+    command: list[str],
+    *,
+    cwd: str | Path | None = None,
+    env: Mapping[str, str] | None = None,
+    timeout: float | None = None,
+) -> ProcessResult:
+    """
+    Execute a system command.
+
+    This is the public command execution API used by the
+    Detect, Planner and Builder layers.
+    """
+
+    return run_process(
+        command=command,
+        cwd=cwd,
+        env=env,
+        timeout=timeout,
+    )
+==================================================================
+FILE: builders/utils/process.py
+==================================================================
+from __future__ import annotations
+
+import subprocess
+import time
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Mapping
+
+from builders.utils.logger import get_logger
+
+logger = get_logger("process")
+
+
+@dataclass(slots=True)
+class ProcessResult:
+    success: bool
+    exit_code: int
+    stdout: str
+    stderr: str
+    elapsed_time: float
+
+
+def run_process(
+    command: list[str],
+    *,
+    cwd: str | Path | None = None,
+    env: Mapping[str, str] | None = None,
+    timeout: float | None = None,
+) -> ProcessResult:
+
+    logger.info("Command : %s", " ".join(command))
+    logger.info("Working : %s", cwd if cwd else Path.cwd())
+
+    start = time.perf_counter()
+
+    try:
+        completed = subprocess.run(
+            command,
+            cwd=str(cwd) if cwd else None,
+            env=dict(env) if env else None,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+
+        elapsed = time.perf_counter() - start
+
+        logger.info("Exit    : %d", completed.returncode)
+        logger.info("Elapsed : %.3fs", elapsed)
+
+        return ProcessResult(
+            success=completed.returncode == 0,
+            exit_code=completed.returncode,
+            stdout=completed.stdout,
+            stderr=completed.stderr,
+            elapsed_time=elapsed,
+        )
+
+    except subprocess.TimeoutExpired as exc:
+
+        elapsed = time.perf_counter() - start
+
+        logger.error("Timeout after %.3fs", elapsed)
+
+        return ProcessResult(
+            success=False,
+            exit_code=-1,
+            stdout=exc.stdout or "",
+            stderr=exc.stderr or "Process timeout.",
+            elapsed_time=elapsed,
+        )
+==================================================================
+FILE: builders/utils/logger.py
+==================================================================
+from __future__ import annotations
+
+import logging
+from pathlib import Path
+
+_LOGGER_NAME = "llama_cpp_builder"
+
+
+def get_logger(
+    name: str | None = None,
+    *,
+    log_dir: str | Path = "output/logs",
+    level: int = logging.INFO,
+) -> logging.Logger:
+    """
+    Return a configured logger.
+
+    All modules in the project should obtain loggers
+    through this function.
+    """
+
+    Path(log_dir).mkdir(parents=True, exist_ok=True)
+
+    logger_name = _LOGGER_NAME if name is None else f"{_LOGGER_NAME}.{name}"
+    logger = logging.getLogger(logger_name)
+
+    if logger.handlers:
+        return logger
+
+    logger.setLevel(level)
+    logger.propagate = False
+
+    formatter = logging.Formatter(
+        "%(asctime)s %(levelname)-8s %(name)s %(message)s",
+        "%Y-%m-%d %H:%M:%S",
+    )
+
+    file_handler = logging.FileHandler(
+        Path(log_dir) / "build.log",
+        encoding="utf-8",
+    )
+    file_handler.setFormatter(formatter)
+
+    console_handler = logging.StreamHandler()
+    console_handler.setFormatter(formatter)
+
+    logger.addHandler(file_handler)
+    logger.addHandler(console_handler)
+
+    return logger
+==================================================================
+FILE: builders/utils/printer.py
+==================================================================
+from __future__ import annotations
+
+
+def print_header(title: str) -> None:
+    print()
+    print("=" * 60)
+    print(title)
+    print("=" * 60)
+
+
+def print_info(message: str) -> None:
+    print(f"[INFO] {message}")
+
+
+def print_success(message: str) -> None:
+    print(f"[ OK ] {message}")
+
+
+def print_warning(message: str) -> None:
+    print(f"[WARN] {message}")
+
+
+def print_error(message: str) -> None:
+    print(f"[FAIL] {message}")
+==================================================================
+FILE: requirements.txt
+==================================================================
+
+==================================================================
+FILE: .gitignore
+==================================================================
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Build outputs
+output/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Upstream source
+llama.cpp/
+
+==================================================================
+FILE: log.txt
+==================================================================
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/gcc --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/git --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.007s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /home/master/khoilt/llama-cpp-builder/.venv/bin/python --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/cmake --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.046s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.003s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/local/cuda-12.8/bin/nvcc --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.007s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/gcc --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.004s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/git --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /home/master/khoilt/llama-cpp-builder/.venv/bin/python --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/cmake --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.026s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.004s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.004s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/local/cuda-12.8/bin/nvcc --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/gcc --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/git --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /home/master/khoilt/llama-cpp-builder/.venv/bin/python --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/cmake --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.029s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.007s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.004s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/local/cuda-12.8/bin/nvcc --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/gcc --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/git --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /home/master/khoilt/llama-cpp-builder/.venv/bin/python --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/cmake --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.023s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.007s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.004s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.003s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/local/cuda-12.8/bin/nvcc --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.008s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/gcc --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.003s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/git --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /home/master/khoilt/llama-cpp-builder/.venv/bin/python --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.004s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/cmake --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.028s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.004s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/local/cuda-12.8/bin/nvcc --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.007s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/gcc --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.004s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/git --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.004s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /home/master/khoilt/llama-cpp-builder/.venv/bin/python --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/cmake --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.036s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.004s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.004s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/local/cuda-12.8/bin/nvcc --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.007s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/gcc --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.007s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/git --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.007s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /home/master/khoilt/llama-cpp-builder/.venv/bin/python --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.007s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/cmake --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.028s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.004s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.004s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/local/cuda-12.8/bin/nvcc --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/gcc --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/git --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /home/master/khoilt/llama-cpp-builder/.venv/bin/python --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/cmake --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.035s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.007s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/local/cuda-12.8/bin/nvcc --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.007s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/gcc --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/git --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /home/master/khoilt/llama-cpp-builder/.venv/bin/python --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/cmake --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.037s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.004s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/local/cuda-12.8/bin/nvcc --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.007s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/gcc --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/git --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /home/master/khoilt/llama-cpp-builder/.venv/bin/python --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/cmake --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.035s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.007s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.004s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/local/cuda-12.8/bin/nvcc --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.007s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/gcc --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/git --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /home/master/khoilt/llama-cpp-builder/.venv/bin/python --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/cmake --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.037s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.007s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.004s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Elapsed : 0.004s
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Command : /usr/local/cuda-12.8/bin/nvcc --version
+2026-07-06 07:57:39 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.008s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/gcc --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/git --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /home/master/khoilt/llama-cpp-builder/.venv/bin/python --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/cmake --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.045s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.004s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.007s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.004s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/local/cuda-12.8/bin/nvcc --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.010s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/gcc --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/git --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /home/master/khoilt/llama-cpp-builder/.venv/bin/python --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/cmake --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.035s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.004s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.003s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/local/cuda-12.8/bin/nvcc --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/gcc --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/git --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /home/master/khoilt/llama-cpp-builder/.venv/bin/python --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/cmake --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.034s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.004s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.003s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/local/cuda-12.8/bin/nvcc --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/gcc --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/git --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.007s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /home/master/khoilt/llama-cpp-builder/.venv/bin/python --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.004s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/cmake --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.031s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.004s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.003s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/local/cuda-12.8/bin/nvcc --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/gcc --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.004s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/git --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.004s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /home/master/khoilt/llama-cpp-builder/.venv/bin/python --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/cmake --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.032s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.008s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.004s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.004s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/local/cuda-12.8/bin/nvcc --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/gcc --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.004s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/git --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.004s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /home/master/khoilt/llama-cpp-builder/.venv/bin/python --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/cmake --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.036s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.004s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.007s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/local/cuda-12.8/bin/nvcc --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.008s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/gcc --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/git --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /home/master/khoilt/llama-cpp-builder/.venv/bin/python --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/cmake --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.035s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.004s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.003s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.002s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/local/cuda-12.8/bin/nvcc --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.008s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/gcc --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/git --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /home/master/khoilt/llama-cpp-builder/.venv/bin/python --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/cmake --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.029s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.008s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.003s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.004s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/local/cuda-12.8/bin/nvcc --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.004s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/gcc --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/git --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /home/master/khoilt/llama-cpp-builder/.venv/bin/python --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.003s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/cmake --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.041s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.008s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.008s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/local/cuda-12.8/bin/nvcc --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.007s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/gcc --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.004s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/git --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /home/master/khoilt/llama-cpp-builder/.venv/bin/python --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/cmake --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.041s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.003s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/local/cuda-12.8/bin/nvcc --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.007s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/gcc --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/git --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /home/master/khoilt/llama-cpp-builder/.venv/bin/python --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/cmake --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Elapsed : 0.034s
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 07:57:40 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Elapsed : 0.008s
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Elapsed : 0.008s
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Command : /usr/local/cuda-12.8/bin/nvcc --version
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Elapsed : 0.007s
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Command : /usr/bin/gcc --version
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Command : /usr/bin/git --version
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Command : /home/master/khoilt/llama-cpp-builder/.venv/bin/python --version
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Command : /usr/bin/cmake --version
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Elapsed : 0.036s
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Elapsed : 0.008s
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Elapsed : 0.004s
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Command : /usr/local/cuda-12.8/bin/nvcc --version
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Elapsed : 0.008s
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Command : /usr/bin/gcc --version
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Command : /usr/bin/git --version
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Elapsed : 0.007s
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Command : /home/master/khoilt/llama-cpp-builder/.venv/bin/python --version
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Command : /usr/bin/cmake --version
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Elapsed : 0.039s
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Elapsed : 0.008s
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Elapsed : 0.003s
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Elapsed : 0.008s
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Elapsed : 0.004s
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Command : /usr/local/cuda-12.8/bin/nvcc --version
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Elapsed : 0.007s
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Command : /usr/bin/gcc --version
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Command : /usr/bin/git --version
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Command : /home/master/khoilt/llama-cpp-builder/.venv/bin/python --version
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Command : /usr/bin/cmake --version
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Elapsed : 0.040s
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Elapsed : 0.007s
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Command : /usr/local/cuda-12.8/bin/nvcc --version
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Elapsed : 0.007s
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Command : /usr/bin/gcc --version
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Command : /usr/bin/git --version
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Elapsed : 0.007s
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Command : /home/master/khoilt/llama-cpp-builder/.venv/bin/python --version
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Elapsed : 0.007s
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Command : /usr/bin/cmake --version
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Elapsed : 0.042s
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Elapsed : 0.004s
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Command : /usr/bin/ninja --version
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Elapsed : 0.006s
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Command : /usr/bin/make --version
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Elapsed : 0.005s
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Command : /usr/local/cuda-12.8/bin/nvcc --version
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Working : /home/master/khoilt/llama-cpp-builder
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Exit    : 0
+2026-07-06 07:57:41 INFO     llama_cpp_builder.process Elapsed : 0.005s
+
+============================================================
+Planner Tool Test
+============================================================
+[INFO] Required build tools are available.
+[ OK ] Tool validation passed.
+
+============================================================
+Planner Tool Test (Missing CMake)
+============================================================
+[INFO] Missing required build tool(s): CMake
+[INFO] Suggestion : None
+[ OK ] Missing CMake detected.
+
+============================================================
+Planner Compiler Test
+============================================================
+[INFO] Default compiler selected.
+[ OK ] GCC
+
+============================================================
+Planner Compiler Test (Invalid)
+============================================================
+[INFO] Requested compiler 'dummy' is not available.
+[ OK ] Invalid compiler rejected.
+
+============================================================
+Planner Compiler Test (Missing)
+============================================================
+[INFO] No compiler available.
+[ OK ] Missing compiler handled.
+
+============================================================
+Planner Generator Test
+============================================================
+[INFO] Default generator selected.
+[ OK ] Ninja
+
+============================================================
+Planner Generator Test (Invalid)
+============================================================
+[INFO] Requested generator 'dummy' is not available.
+[ OK ] Invalid generator rejected.
+
+============================================================
+Planner Generator Test (Missing)
+============================================================
+[INFO] No generator available.
+[ OK ] Missing generator handled.
+
+============================================================
+Planner Backend Test
+============================================================
+[INFO] Default GPU backend selected.
+[ OK ] CUDA
+
+============================================================
+Planner Backend Test (CPU)
+============================================================
+[ OK ] CPU backend selected.
+
+============================================================
+Planner Backend Test (Invalid)
+============================================================
+[ OK ] Invalid backend rejected.
+
+============================================================
+Planner Backend Test (CPU Fallback)
+============================================================
+[ OK ] CPU fallback works.
+
+============================================================
+Planner Configure Command
+============================================================
+[INFO] cmake -S llama.cpp -B output/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DGGML_CUDA=ON
+[ OK ] Configure command generated.
+
+============================================================
+Planner Configure (CPU)
+============================================================
+[INFO] cmake -S llama.cpp -B output/build -G Ninja -DCMAKE_BUILD_TYPE=Release
+[ OK ] CPU command generated.
+
+============================================================
+Planner Configure (CUDA)
+============================================================
+[INFO] cmake -S llama.cpp -B output/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DGGML_CUDA=ON
+[ OK ] -DGGML_CUDA=ON
+
+============================================================
+Planner Configure (HIP)
+============================================================
+[INFO] cmake -S llama.cpp -B output/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DGGML_HIP=ON
+[ OK ] -DGGML_HIP=ON
+
+============================================================
+Planner Configure (SYCL)
+============================================================
+[INFO] cmake -S llama.cpp -B output/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DGGML_SYCL=ON
+[ OK ] -DGGML_SYCL=ON
+
+============================================================
+Planner Configure (Vulkan)
+============================================================
+[INFO] cmake -S llama.cpp -B output/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DGGML_VULKAN=ON
+[ OK ] -DGGML_VULKAN=ON
+
+============================================================
+Planner Configure (OpenCL)
+============================================================
+[INFO] cmake -S llama.cpp -B output/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DGGML_OPENCL=ON
+[ OK ] -DGGML_OPENCL=ON
+
+============================================================
+Planner Configure (Metal)
+============================================================
+[INFO] cmake -S llama.cpp -B output/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DGGML_METAL=ON
+[ OK ] -DGGML_METAL=ON
+
+============================================================
+Planner Build Command
+============================================================
+[INFO] cmake --build output/build
+[ OK ] Build command generated.
+
+============================================================
+Planner Build Command (Jobs)
+============================================================
+[ OK ] Jobs option added.
+
+============================================================
+Planner Build Command (Verbose)
+============================================================
+[ OK ] Verbose option added.
+
+============================================================
+Planner Build Command (Jobs + Verbose)
+============================================================
+[ OK ] Jobs + Verbose generated.
+
+============================================================
+Planner Integration
+============================================================
+[INFO] Build plan created.
+[ OK ] Planner succeeded.
+[INFO] Compiler  : GCC
+[INFO] Generator : Ninja
+[INFO] Backend   : CUDA
+[INFO] Configure:
+[INFO] cmake -S llama.cpp -B output/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DGGML_CUDA=ON
+[INFO] Build:
+[INFO] cmake --build output/build
+
+============================================================
+Planner Tool Failure
+============================================================
+[ OK ] Missing required build tool(s): CMake
+
+[ OK ] Planner tests completed.
+
+==================================================================
+FILE: build.py
+==================================================================
+from __future__ import annotations
+
+import shutil
+from pathlib import Path
+
+from builders.detect.cmake import detect_cmake
+from builders.detect.common import DetectionResult
+from builders.detect.compiler import detect_compilers
+from builders.detect.environment import detect_environment
+from builders.detect.generator import detect_generators
+from builders.detect.gpu import detect_gpu
+from builders.detect.system import detect_system
+from builders.detect.tool import detect_tools
+from builders.request import BuildRequest
+
+from builders.utils.command import run_command
+from builders.utils.logger import get_logger
+from builders.utils.printer import (
+    print_error,
+    print_header,
+    print_info,
+    print_success,
+)
+from builders.planner.compiler import select_compiler
+from builders.request import BuildRequest
+from builders.planner.generator import select_generator
+from builders.planner.backend import select_backend
+from builders.planner.planner import plan_build
+
+logger = get_logger("test")
+
+
+def test_utils() -> None:
+    print_header("Utils Test")
+
+    print_info("Running command wrapper...")
+
+    result = run_command(["cmake", "--version"])
+
+    if result.success:
+        print_success("Command executed successfully.")
+    else:
+        print_error("Command failed.")
+
+    logger.info("Exit code: %d", result.exit_code)
+
+    print()
+    print(result.stdout)
+
+
+def test_detect_common() -> None:
+    print_header("Detect Common Test")
+
+    result = DetectionResult(
+        found=True,
+        message="Detection succeeded.",
+        suggestion=None,
+    )
+
+    print_info(f"Found      : {result.found}")
+    print_info(f"Message    : {result.message}")
+    print_info(f"Suggestion : {result.suggestion}")
+
+
+def test_detect_system() -> None:
+    print_header("Detect System Test")
+
+    result = detect_system()
+
+    print_info(f"OS           : {result.os}")
+    print_info(f"Version      : {result.os_version}")
+    print_info(f"Architecture : {result.architecture}")
+    print_info(f"CPU          : {result.cpu}")
+    print_info(f"Memory (GB)  : {result.memory_gb}")
+    print_info(f"Threads      : {result.cpu_threads}")
+    print_info(f"Hostname     : {result.hostname}")
+
+
+def test_detect_compiler() -> None:
+    print_header("Detect Compiler Test")
+
+    result = detect_compilers()
+
+    print_info(f"Found      : {result.found}")
+    print_info(f"Message    : {result.message}")
+    print_info(f"Suggestion : {result.suggestion}")
+
+    print()
+
+    for compiler in result.available:
+        print_info(compiler.name)
+        print_info(f"  Version : {compiler.version}")
+        print_info(f"  Path    : {compiler.path}")
+        print()
+
+    if result.selected:
+        print_success(f"Selected : {result.selected.name}")
+    else:
+        print_error("No compiler detected.")
+
+
+def test_detect_compiler_without_compiler() -> None:
+    print_header("Detect Compiler Test (No Compiler)")
+
+    original = shutil.which
+
+    try:
+        shutil.which = lambda _: None
+
+        result = detect_compilers()
+
+    finally:
+        shutil.which = original
+
+    print_info(f"Found      : {result.found}")
+    print_info(f"Message    : {result.message}")
+    print_info(f"Suggestion : {result.suggestion}")
+
+    if result.selected is None:
+        print_success("No compiler detected as expected.")
+    else:
+        print_error("Unexpected compiler detected.")
+
+
+def test_detect_tools() -> None:
+    print_header("Detect Tool Test")
+
+    result = detect_tools()
+
+    print_info(f"Found      : {result.found}")
+    print_info(f"Message    : {result.message}")
+    print_info(f"Suggestion : {result.suggestion}")
+
+    print()
+
+    for tool in result.available:
+        print_info(tool.name)
+        print_info(f"  Version : {tool.version}")
+        print_info(f"  Path    : {tool.path}")
+        print()
+
+
+def test_detect_tools_without_tools() -> None:
+    print_header("Detect Tool Test (No Tools)")
+
+    original = shutil.which
+
+    try:
+        shutil.which = lambda _: None
+
+        result = detect_tools()
+
+    finally:
+        shutil.which = original
+
+    print_info(f"Found      : {result.found}")
+    print_info(f"Message    : {result.message}")
+    print_info(f"Suggestion : {result.suggestion}")
+
+    if not result.available:
+        print_success("No tools detected as expected.")
+    else:
+        print_error("Unexpected tools detected.")
+
+
+def test_detect_generators() -> None:
+    print_header("Detect Generator Test")
+
+    result = detect_generators()
+
+    print_info(f"Found      : {result.found}")
+    print_info(f"Message    : {result.message}")
+    print_info(f"Suggestion : {result.suggestion}")
+
+    print()
+
+    for generator in result.available:
+        print_info(generator.name)
+        print_info(f"  Version : {generator.version}")
+        print_info(f"  Path    : {generator.path}")
+        print()
+
+    if result.selected:
+        print_success(f"Selected : {result.selected.name}")
+    else:
+        print_error("No generator detected.")
+
+
+def test_detect_generators_without_generator() -> None:
+    print_header("Detect Generator Test (No Generator)")
+
+    original = shutil.which
+
+    try:
+        shutil.which = lambda _: None
+
+        result = detect_generators()
+
+    finally:
+        shutil.which = original
+
+    print_info(f"Found      : {result.found}")
+    print_info(f"Message    : {result.message}")
+    print_info(f"Suggestion : {result.suggestion}")
+
+    if not result.available:
+        print_success("No generators detected as expected.")
+    else:
+        print_error("Unexpected generators detected.")
+
+
+def test_detect_cmake() -> None:
+    print_header("Detect CMake Test")
+
+    cmake = detect_cmake()
+
+    if cmake is None:
+        print_error("CMake not detected.")
+        return
+
+    print_success("CMake detected.")
+    print_info(f"Version : {cmake.version}")
+    print_info(f"Path    : {cmake.path}")
+
+
+def test_detect_cmake_without_cmake() -> None:
+    print_header("Detect CMake Test (No CMake)")
+
+    original = shutil.which
+
+    try:
+        shutil.which = lambda _: None
+
+        cmake = detect_cmake()
+
+    finally:
+        shutil.which = original
+
+    if cmake is None:
+        print_success("No CMake detected as expected.")
+    else:
+        print_error("Unexpected CMake detected.")
+
+
+def test_detect_gpu() -> None:
+    print_header("Detect GPU Test")
+
+    result = detect_gpu()
+
+    print_info(f"Found      : {result.found}")
+    print_info(f"Message    : {result.message}")
+    print_info(f"Suggestion : {result.suggestion}")
+
+    print()
+
+    for gpu in result.available:
+        print_info(gpu.backend)
+        print_info(f"  Version : {gpu.version}")
+        print_info(f"  Device  : {gpu.device}")
+        print()
+
+
+def test_detect_gpu_without_backend() -> None:
+    print_header("Detect GPU Test (No Backend)")
+
+    original = shutil.which
+
+    try:
+        shutil.which = lambda _: None
+
+        result = detect_gpu()
+
+    finally:
+        shutil.which = original
+
+    print_info(f"Found      : {result.found}")
+    print_info(f"Message    : {result.message}")
+    print_info(f"Suggestion : {result.suggestion}")
+
+    if not result.available:
+        print_success("No GPU backend detected as expected.")
+    else:
+        print_error("Unexpected GPU backend detected.")
+
+
+def test_detect_environment() -> None:
+    print_header("Detect Environment Test")
+
+    request = BuildRequest(
+        source_directory=Path("."),
+        build_directory=Path("build"),
+    )
+
+    env = detect_environment(request)
+
+    print_success("Environment detected.")
+
+    print()
+
+    print_info(f"OS         : {env.system.os}")
+
+    print_info(
+        f"Compiler   : "
+        f"{env.compilers.selected.name if env.compilers.selected else 'None'}"
+    )
+
+    print_info(
+        f"Generator  : "
+        f"{env.generators.selected.name if env.generators.selected else 'None'}"
+    )
+
+    cmake = next(
+        (tool for tool in env.tools.available if tool.name == "CMake"),
+        None,
+    )
+
+    print_info(f"CMake      : {'Yes' if cmake else 'No'}")
+    print_info(f"GPU        : {'Yes' if env.gpu.found else 'No'}")
+
+    print()
+
+    print_info(f"Tools      : {len(env.tools.available)}")
+    print_info(f"Backends   : {len(env.gpu.available)}")
+
+def test_planner_compiler() -> None:
+
+    print_header("Planner Compiler Test")
+
+    request = BuildRequest(
+        source_directory=Path("."),
+        build_directory=Path("build"),
+    )
+
+    env = detect_environment(request)
+
+    compiler, result = select_compiler(env)
+
+    print_info(f"Success    : {result.success}")
+    print_info(f"Message    : {result.message}")
+    print_info(f"Suggestion : {result.suggestion}")
+
+    print()
+
+    if compiler is not None:
+        print_success(f"Selected : {compiler.name}")
+    else:
+        print_error("No compiler selected.")
+
+def test_planner_compiler_invalid() -> None:
+
+    print_header("Planner Compiler Test (Invalid)")
+
+    request = BuildRequest(
+        source_directory=Path("."),
+        build_directory=Path("build"),
+        compiler="dummy",
+    )
+
+    env = detect_environment(request)
+
+    compiler, result = select_compiler(env)
+
+    print_info(f"Success    : {result.success}")
+    print_info(f"Message    : {result.message}")
+    print_info(f"Suggestion : {result.suggestion}")
+
+    print()
+
+    if compiler is None:
+        print_success("Invalid compiler rejected as expected.")
+    else:
+        print_error("Unexpected compiler selected.")
+
+def test_planner_generator() -> None:
+
+    print_header("Planner Generator Test")
+
+    request = BuildRequest(
+        source_directory=Path("."),
+        build_directory=Path("build"),
+    )
+
+    env = detect_environment(request)
+
+    generator, result = select_generator(env)
+
+    print_info(f"Success    : {result.success}")
+    print_info(f"Message    : {result.message}")
+    print_info(f"Suggestion : {result.suggestion}")
+
+    print()
+
+    if generator is not None:
+        print_success(f"Selected : {generator.name}")
+    else:
+        print_error("No generator selected.")
+
+def test_planner_generator_invalid() -> None:
+
+    print_header("Planner Generator Test (Invalid)")
+
+    request = BuildRequest(
+        source_directory=Path("."),
+        build_directory=Path("build"),
+        generator="dummy",
+    )
+
+    env = detect_environment(request)
+
+    generator, result = select_generator(env)
+
+    print_info(f"Success    : {result.success}")
+    print_info(f"Message    : {result.message}")
+    print_info(f"Suggestion : {result.suggestion}")
+
+    print()
+
+    if generator is None:
+        print_success("Invalid generator rejected as expected.")
+    else:
+        print_error("Unexpected generator selected.")
+
+def test_planner_backend() -> None:
+
+    print_header("Planner Backend Test")
+
+    request = BuildRequest(
+        source_directory=Path("."),
+        build_directory=Path("build"),
+    )
+
+    env = detect_environment(request)
+
+    backend, result = select_backend(env)
+
+    print_info(f"Success    : {result.success}")
+    print_info(f"Message    : {result.message}")
+    print_info(f"Suggestion : {result.suggestion}")
+
+    print()
+
+    print_success(f"Selected : {backend.backend}")
+
+def test_planner_backend_invalid() -> None:
+
+    print_header("Planner Backend Test (Invalid)")
+
+    request = BuildRequest(
+        source_directory=Path("."),
+        build_directory=Path("build"),
+        backend="dummy",
+    )
+
+    env = detect_environment(request)
+
+    backend, result = select_backend(env)
+
+    print_info(f"Success    : {result.success}")
+    print_info(f"Message    : {result.message}")
+    print_info(f"Suggestion : {result.suggestion}")
+
+    print()
+
+    if not result.success:
+        print_success("Invalid backend rejected as expected.")
+    else:
+        print_error("Unexpected backend selected.")
+
+def test_planner_backend_cpu() -> None:
+
+    print_header("Planner Backend Test (CPU)")
+
+    request = BuildRequest(
+        source_directory=Path("."),
+        build_directory=Path("build"),
+        backend="CPU",
+    )
+
+    env = detect_environment(request)
+
+    backend, result = select_backend(env)
+
+    print_info(f"Success    : {result.success}")
+    print_info(f"Message    : {result.message}")
+
+    print()
+
+    if backend.backend == "CPU":
+        print_success("CPU backend selected.")
+    else:
+        print_error("Unexpected backend selected.")
+
+def test_planner() -> None:
+
+    print_header("Planner Test")
+
+    request = BuildRequest(
+        source_directory=Path("."),
+        build_directory=Path("build"),
+    )
+
+    environment = detect_environment(request)
+
+    configuration, result = plan_build(environment)
+
+    print_info(f"Success    : {result.success}")
+    print_info(f"Message    : {result.message}")
+    print_info(f"Suggestion : {result.suggestion}")
+
+    print()
+
+    if configuration is None:
+        print_error("Planner failed.")
+        return
+
+    print_success("Planner succeeded.")
+
+    print_info(f"Compiler  : {configuration.compiler.name}")
+    print_info(f"Generator : {configuration.generator.name}")
+    print_info(f"Backend   : {configuration.backend.backend}")
+
+def main() -> None:
+    test_utils()
+
+    test_detect_common()
+
+    test_detect_system()
+
+    test_detect_compiler()
+
+    test_detect_compiler_without_compiler()
+
+    test_detect_tools()
+
+    test_detect_tools_without_tools()
+
+    test_detect_generators()
+
+    test_detect_generators_without_generator()
+
+    test_detect_cmake()
+
+    test_detect_cmake_without_cmake()
+
+    test_detect_gpu()
+
+    test_detect_gpu_without_backend()
+
+    test_detect_environment()
+
+    test_planner_compiler()
+
+    test_planner_compiler_invalid()
+
+    test_planner_generator()
+
+    test_planner_generator_invalid()
+
+    test_planner_backend()
+
+    test_planner_backend_invalid()
+
+    test_planner_backend_cpu()
+
+    test_planner()
+
+    print()
+    print_success("All detect tests passed.")
+
+
+if __name__ == "__main__":
+    main()
