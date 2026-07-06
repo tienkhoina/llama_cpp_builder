@@ -187,43 +187,7 @@ def _timeout_result(
 # ----------------------------------------------------------------------
 
 
-def _stream_pipe(
-    process: subprocess.Popen[str],
-    *,
-    bar: tqdm,
-) -> tuple[str, str]:
 
-    stdout: list[str] = []
-
-    assert process.stdout is not None
-
-    while True:
-
-        line = process.stdout.readline()
-
-        if not line:
-
-            if process.poll() is not None:
-                break
-
-            continue
-
-        line = line.rstrip()
-
-        stdout.append(line)
-
-        logger.info("LINE = %r", line)
-
-        if not _update_progress(
-            bar,
-            line,
-        ):
-            logger.info("%s", line)
-
-    return (
-        "\n".join(stdout),
-        "",
-    )
 
 
 from builders.utils.line_buffer import (
@@ -310,6 +274,44 @@ def _stream_pty(
         logger.info("%s", line)
 
     os.close(master_fd)
+
+    return (
+        "\n".join(stdout),
+        "",
+    )
+
+def _stream_pipe(
+    process: subprocess.Popen[str],
+    *,
+    bar: tqdm,
+) -> tuple[str, str]:
+
+    stdout: list[str] = []
+
+    assert process.stdout is not None
+
+    while True:
+
+        line = process.stdout.readline()
+
+        if not line:
+
+            if process.poll() is not None:
+                break
+
+            continue
+
+        line = line.rstrip()
+
+        stdout.append(line)
+
+        logger.info("LINE = %r", line)
+
+        if not _update_progress(
+            bar,
+            line,
+        ):
+            logger.info("%s", line)
 
     return (
         "\n".join(stdout),
