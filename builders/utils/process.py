@@ -1,7 +1,11 @@
 from __future__ import annotations
 
 import os
-import pty
+
+try:
+    import pty
+except ImportError:
+    pty = None
 import re
 import subprocess
 import time
